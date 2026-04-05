@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: apppass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth_service:
+    build:
+      context: ./auth_service
+    environment:
+      DATABASE_URL: postgresql+psycopg://app:apppass@db:5432/appdb
+      JWT_SECRET: super-secret-key
+      JWT_EXPIRE_MINUTES: 60
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  post_service:
+    build:
+      context: ./post_service
+    environment:
+      DATABASE_URL: postgresql+psycopg://app:apppass@db:5432/appdb
+      JWT_SECRET: super-secret-key
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
